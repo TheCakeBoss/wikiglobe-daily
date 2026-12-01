@@ -34,15 +34,18 @@ test('censoring', () => {
 });
 
 test('share text', () => {
-  assert.equal(shareText(3, { guesses: ['a', '', 'b'], won: true, daily: true }, 'u'), 'Wiki Globe Daily #3 3/6\n🌍 🟥⬜🟩\nu');
+  assert.equal(shareText(3, { guesses: ['a', '', 'b'], won: true, daily: true }, 'u'), 'WikiGloble Daily #3 3/6\n🌍 🟥⬜🟩\nu');
 });
 
 test('every puzzle is complete and does not leak its answer', () => {
   assert.equal(new Set(puzzles.map((x) => x.title)).size, puzzles.length);
   assert.equal(puzzleFor(puzzles.length + 1, puzzles), puzzles[0]);
   for (const x of puzzles) {
-    assert.ok(x.pins.length >= 10 && x.years.length >= 3 && x.sections.length >= 3 && x.sentence && x.opening, x.title);
-    const clues = [...x.pins.map((q) => q.title), ...x.sections, x.sentence, x.opening].join(' | ');
+    assert.ok(x.pins.length === 10 && x.years.length >= 3 && x.sections.length >= 3 && x.opening, x.title);
+    const clues = [...x.pins.map((q) => q.title), ...x.sections, x.opening].join(' | ');
     assert.ok(!hasGiveaway(clues, giveaways([x.title])), `${x.title} leaks`);
+    for (const list of [x.pins, x.years]) {
+      assert.ok(list.every((y, i) => !i || list[i - 1].count >= y.count), `${x.title} is out of frequency order`);
+    }
   }
 });

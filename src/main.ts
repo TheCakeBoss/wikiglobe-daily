@@ -3,6 +3,7 @@ import { dayNumber, isCorrect, isOver, MAX_GUESSES, puzzleFor, shareText, streak
 import { Globe } from './globe';
 import puzzles from './puzzles.json';
 import { attachSearch } from './search';
+import { Timeline, yearLabel } from './wikiglobe/timeline';
 import { toPageParam, wikipediaUrl } from './wikiglobe/wiki';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -42,7 +43,28 @@ for (const [id, to] of [['prev', n - 1], ['next', n + 1]] as const) {
   if (to >= 1 && to <= last) $<HTMLAnchorElement>(id).href = `?n=${to}`;
 }
 
-const globe = new Globe($('globe'));
+type Theme = 'dark' | 'light';
+const root = document.documentElement;
+const globe = new Globe($('globe'), root.dataset.theme as Theme);
+const labelTheme = () => {
+  const dark = root.dataset.theme === 'dark';
+  $('theme').textContent = dark ? '☀' : '☾';
+  $('theme').title = dark ? 'Light mode' : 'Dark mode';
+  $('theme').setAttribute('aria-label', $('theme').title);
+};
+labelTheme();
+$('theme').addEventListener('click', () => {
+  const theme: Theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = theme;
+  labelTheme();
+  globe.setTheme(theme);
+  try {
+    localStorage.setItem('wgd:theme', theme);
+  } catch {
+    /* storage blocked: lasts until the page closes */
+  }
+});
+
 const form = $<HTMLFormElement>('guess');
 const input = $<HTMLInputElement>('guess-input');
 
@@ -61,34 +83,50 @@ function play(guess: string) {
 
 // ------------------------------------------------------------------ clues
 
-const list = (items: string[], cls: string) => {
-  const ul = el('ul', '', cls);
+const list = (items: string[]) => {
+  const ul = el('ol', '', 'chips');
   ul.append(...items.map((t) => el('li', t)));
   return ul;
 };
 
-/** One more each guess. The first two and the place names also change the globe. */
+/** What the map and timeline show at each clue. */
+const SHOWN = [
+  { places: 3, years: 0, named: false },
+  { places: 5, years: 3, named: true },
+  { places: 10, years: 10, named: true },
+];
+const shownAt = (level: number) => SHOWN[Math.min(level, SHOWN.length) - 1];
+
+function placesAndYears({ places, years }: (typeof SHOWN)[number]) {
+  const div = el('div');
+  const names = el('ol', '', 'chips');
+  for (const p of puzzle.pins.slice(0, places)) {
+    const b = el('button', `${p.title} ×${p.count}`) as HTMLButtonElement;
+    b.type = 'button';
+    b.addEventListener('click', () => globe.flyTo(p));
+    const li = el('li');
+    li.append(b);
+    names.append(li);
+  }
+  div.append(names, list(puzzle.years.slice(0, years).map((y) => `${yearLabel(y.year)} ×${y.count}`)));
+  return div;
+}
+
+const half = Math.ceil(puzzle.sections.length / 2);
+
+/** One more each guess. */
 const CLUES: { title: string; body: () => HTMLElement }[] = [
-  { title: 'Minor places', body: () => el('p', 'The least mentioned places. Labels on the map are not clues.') },
-  { title: 'Main places', body: () => el('p', 'Bigger pins matter more to the article.') },
-  { title: 'Most mentioned years', body: () => list(puzzle.years, 'chips') },
-  { title: 'Section headings', body: () => list(puzzle.sections, 'chips') },
-  { title: 'A sentence and the place names', body: () => {
-    const div = el('div');
-    const names = el('ul', '', 'chips');
-    for (const p of puzzle.pins) {
-      const b = el('button', p.title) as HTMLButtonElement;
-      b.type = 'button';
-      b.addEventListener('click', () => globe.flyTo(p));
-      const li = el('li');
-      li.append(b);
-      names.append(li);
-    }
-    div.append(el('blockquote', puzzle.sentence), names);
-    return div;
-  } },
+  { title: 'The 3 most mentioned places', body: () => el('p', 'Bigger pins are mentioned more. Labels on the map are not clues.') },
+  { title: 'Top 5 places and top 3 years', body: () => placesAndYears(SHOWN[1]) },
+  { title: 'Top 10 places and top 10 years', body: () => placesAndYears(SHOWN[2]) },
+  { title: 'First half of the section headings', body: () => list(puzzle.sections.slice(0, half)) },
+  { title: 'Second half of the section headings', body: () => list(puzzle.sections.slice(half)) },
   { title: 'How the article opens', body: () => el('blockquote', puzzle.opening) },
 ];
+
+/** Wiki Globe's timeline. It wants each year's mentions in the article, which would be spoilers, so it gets a blank one. */
+const timeline = new Timeline($('timeline'), { onHover: () => {}, onSelect: () => {} });
+const timelineYears = (n: number) => puzzle.years.slice(0, n).map((y) => ({ ...y, spans: [el('span')] })).sort((a, b) => a.year - b.year);
 
 // ------------------------------------------------------------------ drawing
 
@@ -108,17 +146,20 @@ function render() {
     }),
   );
 
-  // Newest clue first, so it's always in view.
+  // Newest clue first, so it's always in view. Each map clue includes the one before, so only the latest shows.
+  const from = Math.min(level, SHOWN.length) - 1;
   $('clues').replaceChildren(
-    ...CLUES.slice(0, level).map((c, i) => {
+    ...CLUES.slice(from, level).map((c, i) => {
       const s = el('section', '', 'clue');
-      s.append(el('h2', `${i + 1}. ${c.title}`), c.body());
+      s.append(el('h2', `${from + i + 1}. ${c.title}`), c.body());
       return s;
     }).reverse(),
   );
   if (!over) $('clues').prepend(el('p', used === MAX_GUESSES - 1 ? 'Last guess.' : `Next clue: ${CLUES[level].title.toLowerCase()}.`, 'next'));
 
-  void globe.setPins(level >= 2 ? puzzle.pins : puzzle.pins.slice(-Math.ceil(puzzle.pins.length / 2)), level >= 2, level >= 5);
+  const { places, years, named } = shownAt(level);
+  void globe.setPins(puzzle.pins.slice(0, places), puzzle.pins[0].count, named);
+  timeline.render(timelineYears(years));
   if (over) renderResult();
 }
 
@@ -174,4 +215,4 @@ $('skip').addEventListener('click', () => {
   play('');
 });
 render();
-void globe.frame(puzzle.pins);
+void globe.frame(puzzle.pins.slice(0, shownAt(game.guesses.length + 1).places));

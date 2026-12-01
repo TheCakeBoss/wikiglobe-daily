@@ -5,14 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Guess the Wikipedia article from the places it mentions. A new puzzle every day." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>" />
-    <title>Wiki Globe Daily</title>
+    <title>WikiGloble Daily</title>
+    <script>
+      // Before the page draws, so light mode doesn't flash dark.
+      try { document.documentElement.dataset.theme = localStorage.getItem('wgd:theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }
+    </script>
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
   </head>
   <body>
-    <div id="globe" aria-label="Globe with a pin for each place the secret article mentions"></div>
+    <div class="globe-pane">
+      <div id="globe" aria-label="Globe with pins for places the secret article mentions"></div>
+      <div id="timeline" class="timeline" hidden></div>
+    </div>
     <main>
       <header>
-        <h1>Wiki Globe Daily</h1>
+        <h1>WikiGloble Daily</h1>
+        <button type="button" id="theme"></button>
         <nav aria-label="Other puzzles"><a id="prev">‹ <span class="sr">Previous puzzle</span></a> <span id="number"></span> <a id="next"><span class="sr">Next puzzle</span> ›</a></nav>
       </header>
       <p class="lede">Every pin is a place mentioned in one Wikipedia article. Which article?</p>

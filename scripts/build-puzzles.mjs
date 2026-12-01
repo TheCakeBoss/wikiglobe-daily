@@ -1,39 +1,50 @@
-// Turns the list below into src/puzzles.json: `npm run puzzles`. Reuses Wiki Globe's own
-// loading and scoring, with jsdom standing in for the browser. Append to the list, don't reorder.
-import { writeFileSync } from 'node:fs';
+// Adds the next article from top200.json to src/puzzles.json: `npm run puzzle`. Reuses Wiki Globe's own
+// loading and scoring, with jsdom standing in for the browser.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { runnerImport } from 'vite';
 
-/** [article, extra words that would give it away] */
-const LIST = [
-  ['Amelia Earhart', 'Putnam'],
-  ['Coffee', 'coffea', 'caffeine', 'espresso', 'arabica', 'robusta'],
-  ['Tour de France', 'tours', 'Vuelta', 'Giro', 'yellow'],
-  ['Trans-Siberian Railway', 'Siberia', 'Siberian', 'rail', 'railways'],
-  ['Napoleon', 'Bonaparte', 'Napoleonic'],
-  ['James Bond', '007', 'Fleming', 'Goldfinger', 'Casino', 'Spectre', 'Skyfall', 'Moonraker', 'Connery', 'Goldeneye', 'MI6'],
-  ['Hannibal', 'Barca', 'Barcid', 'Carthage', 'Carthaginian', 'elephant'],
-  ['The Beatles', 'Beatles', 'Lennon', 'McCartney', 'Starr', 'Ringo', 'Harrison', 'Beatlemania', 'Abbey', 'Penny', 'Strawberry', 'Rock'],
-  ['Concorde', 'supersonic', 'Aérospatiale', 'BAC', 'transatlantic', 'Flight', 'Tupolev'],
-  ['Titanic', 'RMS', 'White Star', 'Harland', 'iceberg', 'Olympic', 'Molly'],
-  ['Pizza', 'pizzeria', 'margherita'],
-  ['Silk Road', 'silk'],
-  ['Ernest Shackleton', 'Endurance', 'Nimrod', 'Quest', 'Discovery'],
-  ['Apollo 11', 'NASA', 'Armstrong', 'Aldrin', 'lunar', 'moon', 'Kennedy', 'Space', 'spacecraft', 'Saturn', 'Johnson', 'Columbia', 'Eagle'],
-];
+
+/** Extra words that would give an article away. */
+const HIDE = {
+  Napoleon: ['Bonaparte'],
+  'The Beatles': ['Lennon', 'McCartney', 'Starr', 'Ringo', 'Harrison', 'Abbey', 'Penny', 'Strawberry', 'Rock'],
+  'John Lennon': ['Beatles', 'Lennon', 'Strawberry', 'Rock'],
+  'United States': ['America', 'American', 'US'],
+  'United Kingdom': ['Britain', 'British', 'UK'],
+  Canada: ['Canadian'], France: ['French'], Germany: ['German'], China: ['Chinese'],
+  Turkey: ['Turkish', 'Turkic', 'Türkiye'], Philippines: ['Philippine', 'Filipino'], 'Soviet Union': ['USSR', 'Soviet'],
+  'Chernobyl disaster': ['Pripyat', 'reactor', 'nuclear'],
+  'September 11 attacks': ['9/11', 'World Trade', 'Trade', 'Pentagon', 'Flight', 'Memorial', 'attack'],
+};
+
+const shuffleKey = (t) => createHash('sha1').update(t).digest('hex');
+/** Scattered so the order doesn't follow popularity, the same way every time. */
+const LIST = JSON.parse(readFileSync('scripts/top200.json', 'utf8')).sort((a, b) => (shuffleKey(a) < shuffleKey(b) ? -1 : 1));
 
 const { window } = new JSDOM('', { url: 'https://example.org/' });
 for (const k of ['window', 'document', 'Node', 'NodeFilter', 'HTMLElement', 'Element']) globalThis[k] = window[k];
 
+// Replies are kept in .cache.local so a rebuild after changing HIDE doesn't download again; delete it to refresh.
+const CACHE = '.cache.local';
+mkdirSync(CACHE, { recursive: true });
 // Wikipedia limits unpaced requests: one at a time, spaced out, waiting as long as it asks after a 429.
 const rawFetch = fetch;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let queue = Promise.resolve();
 globalThis.fetch = (...args) => {
+  const file = `${CACHE}/${shuffleKey(String(args[0]))}`;
+  if (existsSync(file)) return Promise.resolve(new Response(readFileSync(file)));
   const job = queue.then(async () => {
     for (let tries = 0; ; tries++) {
-      await wait(1500);
+      await wait(1000);
       const res = await rawFetch(...args);
+      if (res.ok) {
+        const body = Buffer.from(await res.arrayBuffer());
+        writeFileSync(file, body);
+        return new Response(body);
+      }
       if (res.status !== 429 || tries === 5) return res;
       await wait((Number(res.headers.get('retry-after')) || 30) * 1000);
     }
@@ -47,10 +58,11 @@ const { loadArticle } = await load('wikiglobe/wiki');
 const { loadArticleHtml, NON_PROSE } = await load('wikiglobe/article');
 const { ArticleIndex } = await load('wikiglobe/relevance');
 const { filterPlaces } = await load('wikiglobe/filter');
-const { indexYears, yearLabel } = await load('wikiglobe/timeline');
+const { indexYears, topYears } = await load('wikiglobe/timeline');
 const { censor, giveaways, hasGiveaway } = await load('game');
 
-const PINS = 24;
+const PINS = 10;
+const YEARS = 10;
 const clean = (s) => s.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').trim();
 const sentences = (s) => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(s)].map((x) => clean(x.segment));
 /** Drops pronunciations, dates and translations, which sit in (nested) brackets. */
@@ -77,18 +89,24 @@ async function redirects(title) {
   return out;
 }
 
-async function build([name, ...extra]) {
+async function build(name) {
   const { title, places } = await loadArticle(name);
   const root = document.createElement('div');
   root.innerHTML = await loadArticleHtml(title);
   const { ranked } = new ArticleIndex(root).score(filterPlaces(places, false));
 
   const lead = [...root.querySelectorAll('section[data-mw-section-id="0"] > p')].find((p) => p.textContent.trim().length > 80);
+  if (!lead) throw new Error('no opening');
   const bold = [...lead.querySelectorAll('b')].map((b) => b.textContent);
-  const words = giveaways([title, ...bold, ...extra]);
+  const words = giveaways([title, ...bold, ...(HIDE[title] ?? [])]);
 
-  const pins = ranked.filter((p) => !hasGiveaway(p.title, words)).slice(0, PINS);
-  const top = pins[0].score;
+  // Names with brackets are often everyday words ("Love (Cirque du Soleil)"), so only their links are
+  // counted. Very short names aren't counted in the text either. Ties keep relevance order.
+  const pins = ranked
+    .filter((p) => !hasGiveaway(p.title, words))
+    .map((p) => ({ title: p.title, lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4), count: p.title.includes('(') ? p.links : Math.max(p.mentions, p.links) }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, PINS);
   root.querySelectorAll('.mw-ref, sup, style').forEach((x) => x.remove());
 
   const opening = [];
@@ -96,32 +114,36 @@ async function build([name, ...extra]) {
     opening.push(s);
     if (opening.join(' ').length >= 90) break;
   }
-  // A body sentence about one of the pins, so it ties the map to the story.
-  const body = [...root.querySelectorAll('section:not([data-mw-section-id="0"]) p')]
-    .filter((p) => !p.closest(NON_PROSE)).flatMap((p) => sentences(noBrackets(p.textContent)));
-  const sentence = pins
-    .map((p) => p.title.split(',')[0].replace(/ \(.*/, ''))
-    .flatMap((n) => body.filter((s) => s.length > 70 && s.length < 220 && /[\p{Ll}\d]{2}[."”]+$/u.test(s) && !s.endsWith('..') && s.includes(n) && !hasGiveaway(s, words)))[0]
-    ?? body.find((s) => s.length > 70 && s.length < 260);
-
   const sections = [...root.querySelectorAll('h2')].filter((h) => !h.closest(NON_PROSE)).map((h) => censor(clean(h.textContent), words));
-  const years = [...indexYears(root).values()].sort((a, b) => b.count - a.count).slice(0, 6).sort((a, b) => a.year - b.year);
+  const years = topYears(indexYears(root), YEARS).map(({ year, count }) => ({ year, count })).sort((a, b) => b.count - a.count);
 
   return {
     title,
     aliases: await redirects(title),
-    pins: pins.map((p) => ({ title: p.title, lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4), w: +(p.score / top).toFixed(2) })),
-    years: years.map((y) => yearLabel(y.year)),
+    pins,
+    years,
     sections,
-    sentence: censor(sentence, words),
     opening: censor(opening.join(' '), words),
   };
 }
 
-const puzzles = [];
-for (const entry of LIST) {
-  puzzles.push(await build(entry)); // one at a time, to stay polite to Wikipedia
-  const p = puzzles.at(-1);
-  console.log(`\n== ${p.title} (${p.pins.length} pins, ${p.aliases.length} aliases)\n ${p.pins.map((x) => x.title).join(' · ')}\n ${p.years.join(' ')}\n ${p.sections.join(' / ')}\n S: ${p.sentence}\n O: ${p.opening}`);
+// Appending keeps earlier days' puzzles where they are.
+const puzzles = JSON.parse(readFileSync('src/puzzles.json', 'utf8'));
+const done = new Set(puzzles.map((p) => p.title));
+for (const name of LIST) {
+  if (done.has(name)) continue;
+  const p = await build(name);
+  if (done.has(p.title)) continue; // a redirect to one already used
+  const problem = p.pins.length < 10 ? `only ${p.pins.length} places`
+    : p.pins[9].count < 2 ? 'fewer than 10 places mentioned more than once'
+    : p.years.length < 3 ? 'too few years'
+    : p.sections.length < 3 ? 'too few sections' : '';
+  if (problem) {
+    console.log(`Skipped ${p.title}: ${problem}`);
+    continue;
+  }
+  puzzles.push(p);
+  writeFileSync('src/puzzles.json', JSON.stringify(puzzles));
+  console.log(`Added #${puzzles.length}: ${p.title}\n ${p.pins.map((x) => `${x.title} ${x.count}`).join(' · ')}\n ${p.years.map((y) => `${y.year} ${y.count}`).join(', ')}\n ${p.sections.join(' / ')}\n ${p.opening}`);
+  break;
 }
-writeFileSync('src/puzzles.json', JSON.stringify(puzzles));
