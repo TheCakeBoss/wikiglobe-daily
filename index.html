@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Guess the Wikipedia article from the places it mentions. A new puzzle every day." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>" />
+    <title>Wiki Globe Daily</title>
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+  </head>
+  <body>
+    <div id="globe" aria-label="Globe with a pin for each place the secret article mentions"></div>
+    <main>
+      <header>
+        <h1>Wiki Globe Daily</h1>
+        <nav aria-label="Other puzzles"><a id="prev">‹ <span class="sr">Previous puzzle</span></a> <span id="number"></span> <a id="next"><span class="sr">Next puzzle</span> ›</a></nav>
+      </header>
+      <p class="lede">Every pin is a place mentioned in one Wikipedia article. Which article?</p>
+      <form id="guess" role="search">
+        <input id="guess-input" type="search" placeholder="Guess an article" aria-label="Guess an article" />
+        <button type="submit">Guess</button>
+        <button type="button" id="skip">Skip</button>
+      </form>
+      <ol id="guesses" aria-label="Your guesses"></ol>
+      <p id="message" role="status"></p>
+      <section id="result" hidden></section>
+      <section id="clues" aria-label="Clues"></section>
+      <footer>
+        Clues from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>, shortened and censored, under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
+        <span id="source"></span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

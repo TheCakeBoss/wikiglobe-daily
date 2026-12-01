@@ -1,0 +1,26 @@
+{
+  "name": "wikiglobe-daily",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts",
+    "puzzles": "node scripts/build-puzzles.mjs"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.0",
+    "maplibre-gl": "^6.19.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
