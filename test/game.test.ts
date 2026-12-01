@@ -30,6 +30,7 @@ test('censoring', () => {
   const words = giveaways(['Tour de France', 'Pizza']);
   assert.equal(censor('The Tour de France sells pizzas', words), 'The █████ de █████ sells █████');
   assert.equal(censor('Silk Road trade', giveaways(['Silk Road'])), '█████ trade');
+  assert.equal(censor('known as 9/11', giveaways(['9/11'])), 'known as █████');
   assert.ok(!hasGiveaway('Franklin, Detour', words));
 });
 
@@ -37,11 +38,11 @@ test('share text', () => {
   assert.equal(shareText(3, { guesses: ['a', '', 'b'], won: true, daily: true }, 'u'), 'WikiGloble Daily #3 3/6\n🌍 🟥⬜🟩\nu');
 });
 
-test('every puzzle is complete and does not leak its answer', () => {
+test('every puzzle has places and an opening and does not leak its answer', () => {
   assert.equal(new Set(puzzles.map((x) => x.title)).size, puzzles.length);
   assert.equal(puzzleFor(puzzles.length + 1, puzzles), puzzles[0]);
   for (const x of puzzles) {
-    assert.ok(x.pins.length === 10 && x.years.length >= 3 && x.sections.length >= 3 && x.opening, x.title);
+    assert.ok(x.pins.length && x.opening, x.title);
     const clues = [...x.pins.map((q) => q.title), ...x.sections, x.opening].join(' | ');
     assert.ok(!hasGiveaway(clues, giveaways([x.title])), `${x.title} leaks`);
     for (const list of [x.pins, x.years]) {

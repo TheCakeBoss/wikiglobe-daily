@@ -112,15 +112,21 @@ function placesAndYears({ places, years }: (typeof SHOWN)[number]) {
   return div;
 }
 
+/** An article can have fewer places or years than the clue allows for. */
+const count = (n: number, have: number, word: string) => `${Math.min(n, have)} ${word}${Math.min(n, have) === 1 ? '' : 's'}`;
+const top = ({ places, years }: (typeof SHOWN)[number]) =>
+  `Top ${count(places, puzzle.pins.length, 'place')} and top ${count(years, puzzle.years.length, 'year')}`;
+const headings = (items: string[]) => (items.length ? list(items) : el('p', 'None in this article.'));
+
 const half = Math.ceil(puzzle.sections.length / 2);
 
 /** One more each guess. */
 const CLUES: { title: string; body: () => HTMLElement }[] = [
-  { title: 'The 3 most mentioned places', body: () => el('p', 'Bigger pins are mentioned more. Labels on the map are not clues.') },
-  { title: 'Top 5 places and top 3 years', body: () => placesAndYears(SHOWN[1]) },
-  { title: 'Top 10 places and top 10 years', body: () => placesAndYears(SHOWN[2]) },
-  { title: 'First half of the section headings', body: () => list(puzzle.sections.slice(0, half)) },
-  { title: 'Second half of the section headings', body: () => list(puzzle.sections.slice(half)) },
+  { title: `Top ${count(3, puzzle.pins.length, 'place')}`, body: () => el('p', 'The most mentioned places. Bigger pins are mentioned more. Labels on the map are not clues.') },
+  { title: top(SHOWN[1]), body: () => placesAndYears(SHOWN[1]) },
+  { title: top(SHOWN[2]), body: () => placesAndYears(SHOWN[2]) },
+  { title: 'First half of the section headings', body: () => headings(puzzle.sections.slice(0, half)) },
+  { title: 'Second half of the section headings', body: () => headings(puzzle.sections.slice(half)) },
   { title: 'How the article opens', body: () => el('blockquote', puzzle.opening) },
 ];
 

@@ -1,4 +1,5 @@
-// Adds the next article from top200.json to src/puzzles.json: `npm run puzzle`. Reuses Wiki Globe's own
+// Adds the next article from top200.json to src/puzzles.json: `npm run puzzle`. Or name the articles to
+// add: `npm run puzzle -- "Julius Caesar" Napoleon`. Reuses Wiki Globe's own
 // loading and scoring, with jsdom standing in for the browser.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,14 @@ import { runnerImport } from 'vite';
 
 /** Extra words that would give an article away. */
 const HIDE = {
-  Napoleon: ['Bonaparte'],
+  Napoleon: ['Bonaparte', 'Napoleonic'],
+  Stonehenge: ['henge', 'henges'],
+  'Strait of Hormuz': ['Hormoz', 'Hormozgan', 'Ormuz'],
+  'Great Wall of China': ['Chinese', 'walls'],
+  'Julius Caesar': ['Caesarean', 'Caesarea', 'Julian'],
+  'Barack Obama': ['Obamacare', 'Barack', 'Hussein'],
+  'Amelia Earhart': ['Putnam'],
+  Titanic: ['RMS', 'White Star', 'Harland', 'iceberg', 'Olympic', 'Molly'],
   'The Beatles': ['Lennon', 'McCartney', 'Starr', 'Ringo', 'Harrison', 'Abbey', 'Penny', 'Strawberry', 'Rock'],
   'John Lennon': ['Beatles', 'Lennon', 'Strawberry', 'Rock'],
   'United States': ['America', 'American', 'US'],
@@ -130,20 +138,17 @@ async function build(name) {
 // Appending keeps earlier days' puzzles where they are.
 const puzzles = JSON.parse(readFileSync('src/puzzles.json', 'utf8'));
 const done = new Set(puzzles.map((p) => p.title));
-for (const name of LIST) {
+const named = process.argv.slice(2);
+for (const name of named.length ? named : LIST) {
   if (done.has(name)) continue;
   const p = await build(name);
   if (done.has(p.title)) continue; // a redirect to one already used
-  const problem = p.pins.length < 10 ? `only ${p.pins.length} places`
-    : p.pins[9].count < 2 ? 'fewer than 10 places mentioned more than once'
-    : p.years.length < 3 ? 'too few years'
-    : p.sections.length < 3 ? 'too few sections' : '';
-  if (problem) {
-    console.log(`Skipped ${p.title}: ${problem}`);
+  if (!p.pins.length) {
+    console.log(`Skipped ${p.title}: no places`);
     continue;
   }
   puzzles.push(p);
   writeFileSync('src/puzzles.json', JSON.stringify(puzzles));
   console.log(`Added #${puzzles.length}: ${p.title}\n ${p.pins.map((x) => `${x.title} ${x.count}`).join(' · ')}\n ${p.years.map((y) => `${y.year} ${y.count}`).join(', ')}\n ${p.sections.join(' / ')}\n ${p.opening}`);
-  break;
+  if (!named.length) break;
 }

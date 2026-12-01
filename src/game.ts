@@ -54,7 +54,7 @@ const COMMON = new Set(['the', 'and', 'of', 'for', 'with', 'from', 'in', 'on', '
 /** Words that would give an answer away. */
 export const giveaways = (names: string[]) => [
   ...new Set(
-    names.flatMap((n) => n.match(/[\p{L}\p{N}]+/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => w.length > 1 && !COMMON.has(w)),
+    names.flatMap((n) => n.match(/[\p{L}\p{N}]+(?:\/\p{N}+)*/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => w.length > 1 && !COMMON.has(w)),
   ),
 ];
 
