@@ -7,8 +7,8 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>" />
     <title>WikiGloble Daily</title>
     <script>
-      // Before the page draws, so light mode doesn't flash dark.
-      try { document.documentElement.dataset.theme = localStorage.getItem('wgd:theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }
+      // Before the page draws, so the saved theme doesn't flash.
+      try { document.documentElement.dataset.theme = localStorage.getItem('wgd:theme') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; }
     </script>
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
   </head>

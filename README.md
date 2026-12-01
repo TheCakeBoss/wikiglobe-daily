@@ -1,9 +1,9 @@
 # WikiGloble Daily
 
 A daily guessing game built from [Wiki Globe](https://github.com/TheCakeBoss/wikiglobe). Every pin
-on the globe is a place mentioned in one Wikipedia article: name the article in six guesses. Each
-miss reveals a clue: 3 places, then 5 named places and 3 years, 10 and 10, half the section headings,
-the other half, and the censored opening.
+on the globe is a place mentioned in one Wikipedia article: name the article in seven guesses. Each
+miss reveals a clue: 3 pins, the rest of the pins, years, place names, half the section headings,
+the rest, and the censored opening.
 
 Purely static: no server, accounts or keys. Progress stays in the visitor's browser.
 

@@ -69,7 +69,7 @@ const { filterPlaces } = await load('wikiglobe/filter');
 const { indexYears, topYears } = await load('wikiglobe/timeline');
 const { censor, giveaways, hasGiveaway } = await load('game');
 
-const PINS = 10;
+const PINS = 40;
 const YEARS = 10;
 const clean = (s) => s.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').trim();
 const sentences = (s) => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(s)].map((x) => clean(x.segment));

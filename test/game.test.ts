@@ -22,7 +22,7 @@ test('streak', () => {
   const win = { guesses: ['x'], won: true, daily: true };
   assert.equal(streak({ 1: win, 2: win }, 3), 2);
   assert.equal(streak({ 1: win, 2: win, 3: { ...win, guesses: ['a', 'b'], won: false } }, 3), 2); // today unfinished
-  assert.equal(streak({ 1: win, 2: win, 3: { guesses: Array(6).fill('a'), won: false, daily: true } }, 3), 0);
+  assert.equal(streak({ 1: win, 2: win, 3: { guesses: Array(7).fill('a'), won: false, daily: true } }, 3), 0);
   assert.equal(streak({ 1: win, 2: { ...win, daily: false } }, 3), 0); // archive plays don't count
 });
 
@@ -35,7 +35,7 @@ test('censoring', () => {
 });
 
 test('share text', () => {
-  assert.equal(shareText(3, { guesses: ['a', '', 'b'], won: true, daily: true }, 'u'), 'WikiGloble Daily #3 3/6\n🌍 🟥⬜🟩\nu');
+  assert.equal(shareText(3, { guesses: ['a', '', 'b'], won: true, daily: true }, 'u'), 'WikiGloble Daily #3 3/7\n🌍 🟥⬜🟩\nu');
 });
 
 test('every puzzle has places and an opening and does not leak its answer', () => {

@@ -89,18 +89,13 @@ const list = (items: string[]) => {
   return ul;
 };
 
-/** What the map and timeline show at each clue. */
-const SHOWN = [
-  { places: 3, years: 0, named: false },
-  { places: 5, years: 3, named: true },
-  { places: 10, years: 10, named: true },
-];
-const shownAt = (level: number) => SHOWN[Math.min(level, SHOWN.length) - 1];
+const FIRST_PINS = 3;
+/** How many pins show once this many clues are out. */
+const pinsAt = (level: number) => puzzle.pins.slice(0, level >= 2 ? undefined : FIRST_PINS);
 
-function placesAndYears({ places, years }: (typeof SHOWN)[number]) {
-  const div = el('div');
+function placeNames() {
   const names = el('ol', '', 'chips');
-  for (const p of puzzle.pins.slice(0, places)) {
+  for (const p of puzzle.pins) {
     const b = el('button', `${p.title} ×${p.count}`) as HTMLButtonElement;
     b.type = 'button';
     b.addEventListener('click', () => globe.flyTo(p));
@@ -108,31 +103,30 @@ function placesAndYears({ places, years }: (typeof SHOWN)[number]) {
     li.append(b);
     names.append(li);
   }
-  div.append(names, list(puzzle.years.slice(0, years).map((y) => `${yearLabel(y.year)} ×${y.count}`)));
-  return div;
+  return names;
 }
 
-/** An article can have fewer places or years than the clue allows for. */
-const count = (n: number, have: number, word: string) => `${Math.min(n, have)} ${word}${Math.min(n, have) === 1 ? '' : 's'}`;
-const top = ({ places, years }: (typeof SHOWN)[number]) =>
-  `Top ${count(places, puzzle.pins.length, 'place')} and top ${count(years, puzzle.years.length, 'year')}`;
-const headings = (items: string[]) => (items.length ? list(items) : el('p', 'None in this article.'));
+/** An article can have fewer places or years than usual. */
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const chips = (items: string[]) => (items.length ? list(items) : el('p', 'None in this article.'));
 
 const half = Math.ceil(puzzle.sections.length / 2);
 
 /** One more each guess. */
+const PIN_NOTE = 'Bigger pins are mentioned more. Labels on the map are not clues.';
 const CLUES: { title: string; body: () => HTMLElement }[] = [
-  { title: `Top ${count(3, puzzle.pins.length, 'place')}`, body: () => el('p', 'The most mentioned places. Bigger pins are mentioned more. Labels on the map are not clues.') },
-  { title: top(SHOWN[1]), body: () => placesAndYears(SHOWN[1]) },
-  { title: top(SHOWN[2]), body: () => placesAndYears(SHOWN[2]) },
-  { title: 'First half of the section headings', body: () => headings(puzzle.sections.slice(0, half)) },
-  { title: 'Second half of the section headings', body: () => headings(puzzle.sections.slice(half)) },
+  { title: `Top ${count(Math.min(FIRST_PINS, puzzle.pins.length), 'place')}`, body: () => el('p', `The most mentioned places. ${PIN_NOTE}`) },
+  { title: 'The rest of the pins', body: () => el('p', `The top ${count(puzzle.pins.length, 'place')}. ${PIN_NOTE}`) },
+  { title: 'Years, most mentioned first', body: () => chips(puzzle.years.map((y) => `${yearLabel(y.year)} ×${y.count}`)) },
+  { title: 'Place names, most mentioned first', body: placeNames },
+  { title: 'First half of the section headings', body: () => chips(puzzle.sections.slice(0, half)) },
+  { title: 'The rest of the section headings', body: () => chips(puzzle.sections.slice(half)) },
   { title: 'How the article opens', body: () => el('blockquote', puzzle.opening) },
 ];
 
 /** Wiki Globe's timeline. It wants each year's mentions in the article, which would be spoilers, so it gets a blank one. */
 const timeline = new Timeline($('timeline'), { onHover: () => {}, onSelect: () => {} });
-const timelineYears = (n: number) => puzzle.years.slice(0, n).map((y) => ({ ...y, spans: [el('span')] })).sort((a, b) => a.year - b.year);
+const timelineYears = puzzle.years.map((y) => ({ ...y, spans: [el('span')] })).sort((a, b) => a.year - b.year);
 
 // ------------------------------------------------------------------ drawing
 
@@ -152,8 +146,8 @@ function render() {
     }),
   );
 
-  // Newest clue first, so it's always in view. Each map clue includes the one before, so only the latest shows.
-  const from = Math.min(level, SHOWN.length) - 1;
+  // Newest clue first, so it's always in view. The second clue's note replaces the first's.
+  const from = level >= 2 ? 1 : 0;
   $('clues').replaceChildren(
     ...CLUES.slice(from, level).map((c, i) => {
       const s = el('section', '', 'clue');
@@ -163,9 +157,8 @@ function render() {
   );
   if (!over) $('clues').prepend(el('p', used === MAX_GUESSES - 1 ? 'Last guess.' : `Next clue: ${CLUES[level].title.toLowerCase()}.`, 'next'));
 
-  const { places, years, named } = shownAt(level);
-  void globe.setPins(puzzle.pins.slice(0, places), puzzle.pins[0].count, named);
-  timeline.render(timelineYears(years));
+  void globe.setPins(pinsAt(level), puzzle.pins[0].count, level >= 4);
+  timeline.render(level >= 3 ? timelineYears : []);
   if (over) renderResult();
 }
 
@@ -221,4 +214,4 @@ $('skip').addEventListener('click', () => {
   play('');
 });
 render();
-void globe.frame(puzzle.pins.slice(0, shownAt(game.guesses.length + 1).places));
+void globe.frame(pinsAt(game.guesses.length + 1));

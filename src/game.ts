@@ -20,7 +20,7 @@ export interface Game {
   daily: boolean;
 }
 
-export const MAX_GUESSES = 6;
+export const MAX_GUESSES = 7;
 export const isOver = (g: Game) => g.won || g.guesses.length >= MAX_GUESSES;
 
 /** Puzzle number for a local calendar day. UTC arithmetic keeps daylight saving out of it. */
